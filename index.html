@@ -1,0 +1,892 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<meta name="theme-color" content="#06111f" />
+<title>Signal Router V4 — windul2dblp</title>
+<style>
+:root{
+  --bg:#040914; --panel:#0b1728; --line:#20395d; --text:#f7fbff;
+  --muted:#9cb1cd; --cyan:#4de8ff; --pink:#ff5bd7; --lime:#b7ff5b;
+  --gold:#ffd966; --violet:#8774ff; --danger:#ff667d;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button{font:inherit}
+#app{
+  position:relative;width:100%;height:100%;min-height:100dvh;overflow:hidden;
+  background:
+    radial-gradient(circle at 50% 16%,rgba(77,232,255,.13),transparent 34%),
+    radial-gradient(circle at 18% 78%,rgba(255,91,215,.10),transparent 28%),
+    linear-gradient(180deg,#06101f 0%,#020711 100%);
+}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+
+.topbar{
+  position:absolute;left:10px;right:10px;top:max(8px,env(safe-area-inset-top));
+  z-index:6;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;
+}
+.brand{
+  min-width:0;padding:9px 11px;border-radius:15px;
+  background:rgba(6,15,29,.74);border:1px solid rgba(255,255,255,.10);
+  backdrop-filter:blur(13px);box-shadow:0 10px 28px rgba(0,0,0,.24);
+}
+.brand b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand span{display:block;margin-top:2px;font-size:10px;color:var(--muted)}
+.hud{display:flex;gap:6px;align-items:center}
+.pill{
+  min-width:55px;padding:7px 8px;text-align:center;border-radius:13px;
+  background:rgba(6,15,29,.76);border:1px solid rgba(255,255,255,.10);
+}
+.pill strong{display:block;font-size:14px;line-height:1.05}
+.pill small{display:block;margin-top:3px;color:var(--muted);font-size:9px}
+.soundBtn{
+  appearance:none;border:1px solid rgba(255,255,255,.10);width:39px;height:39px;border-radius:13px;
+  background:rgba(6,15,29,.78);color:#e8f5ff;font-size:18px;display:grid;place-items:center;
+}
+.soundBtn.off{opacity:.55}
+
+.feverWrap{
+  position:absolute;z-index:5;left:50%;top:max(73px,calc(env(safe-area-inset-top) + 65px));
+  transform:translateX(-50%);width:min(88vw,470px);
+}
+.feverHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;padding:0 2px;font-size:9px;color:#a8bdd7;font-weight:800;letter-spacing:.8px}
+.feverTrack{
+  height:11px;border-radius:999px;overflow:hidden;background:rgba(8,20,35,.82);
+  border:1px solid rgba(255,255,255,.10);box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)
+}
+.feverFill{
+  width:0%;height:100%;border-radius:999px;
+  background:linear-gradient(90deg,#7569ff,#38dcff,#b7ff5b,#ffd966,#ff5bd7);
+  box-shadow:0 0 18px rgba(77,232,255,.45);transition:width .16s linear;
+}
+.feverWrap.active .feverTrack{box-shadow:0 0 24px rgba(255,217,102,.4)}
+.feverWrap.active .feverHead{color:#fff1a8}
+
+.megaRow{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;margin-top:6px;padding:0 2px}
+.megaLabel,.megaPct{font-size:9px;font-weight:900;letter-spacing:.75px;color:#8fa6c3}
+.megaTrack{height:6px;border-radius:999px;overflow:hidden;background:rgba(8,20,35,.82);border:1px solid rgba(255,255,255,.08)}
+.megaFill{width:0%;height:100%;border-radius:999px;background:linear-gradient(90deg,#ff5bd7,#ffd966,#ffffff);box-shadow:0 0 16px rgba(255,217,102,.4);transition:width .16s linear}
+.feverWrap.mega .megaLabel,.feverWrap.mega .megaPct{color:#fff0a9}
+.feverWrap.mega .megaTrack{box-shadow:0 0 20px rgba(255,91,215,.35)}
+.cinematic{position:absolute;inset:0;z-index:11;display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity .16s ease;background:radial-gradient(circle at center,rgba(255,224,108,.09),rgba(255,91,215,.04) 45%,transparent 70%)}
+.cinematic.show{opacity:1}
+.cineBox{text-align:center;transform:scale(.82);transition:transform .2s cubic-bezier(.2,.85,.2,1)}
+.cinematic.show .cineBox{transform:scale(1)}
+.cineTitle{font-size:clamp(34px,9vw,74px);font-weight:1000;letter-spacing:-2px;line-height:.95;background:linear-gradient(90deg,#fff7a6,#fff,#ff8bea);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 14px 40px rgba(0,0,0,.35)}
+.cineSub{margin-top:9px;font-size:11px;font-weight:900;letter-spacing:2px;color:#fff4c1}
+.chainBadge{position:absolute;z-index:7;left:12px;top:calc(29% + 12px);display:none;padding:7px 10px;border-radius:999px;background:rgba(38,12,40,.74);border:1px solid rgba(255,91,215,.3);color:#ffc2f0;font-size:10px;font-weight:900;backdrop-filter:blur(8px)}
+.chainBadge.show{display:block}
+
+.tip{
+  position:absolute;left:50%;top:18%;transform:translateX(-50%);z-index:4;
+  width:min(90vw,520px);text-align:center;pointer-events:none;
+}
+.tip .title{font-size:clamp(19px,4.7vw,31px);font-weight:950;letter-spacing:-.6px;text-shadow:0 3px 20px rgba(0,0,0,.35)}
+.tip .sub{margin-top:6px;color:var(--muted);font-size:11px;line-height:1.45}
+
+.badge{
+  position:absolute;z-index:7;left:50%;top:26%;transform:translate(-50%,-8px) scale(.94);
+  padding:8px 14px;border-radius:999px;font-size:12px;font-weight:950;letter-spacing:.3px;
+  color:#07111b;background:#fff;opacity:0;pointer-events:none;transition:.18s ease;
+  box-shadow:0 12px 35px rgba(0,0,0,.28);
+}
+.badge.show{opacity:1;transform:translate(-50%,0) scale(1)}
+.badge.fever{background:linear-gradient(90deg,#b7ff5b,#ffd966,#ff7ada);color:#14200b}
+.badge.special{background:linear-gradient(90deg,#e9f8ff,#aef3ff,#fff);color:#06121d}
+
+.aiIndicator{
+  position:absolute;z-index:5;right:12px;top:calc(29% + 12px);
+  display:none;align-items:center;gap:7px;padding:7px 10px;border-radius:999px;
+  border:1px solid rgba(183,255,91,.32);background:rgba(9,27,27,.72);
+  color:#cfff91;font-size:10px;font-weight:850;backdrop-filter:blur(8px);
+}
+.aiIndicator.show{display:flex}
+.aiDot{width:7px;height:7px;border-radius:50%;background:#b7ff5b;box-shadow:0 0 13px #b7ff5b;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.35}}
+
+.status{
+  position:absolute;left:50%;bottom:116px;transform:translateX(-50%);z-index:5;
+  width:min(88vw,520px);padding:9px 12px;border-radius:14px;text-align:center;
+  color:#dbe9fa;font-size:11px;line-height:1.35;pointer-events:none;
+  border:1px solid rgba(255,255,255,.10);background:rgba(7,16,29,.68);backdrop-filter:blur(10px);
+}
+
+.controls{
+  position:absolute;z-index:9;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));
+  display:grid;grid-template-columns:repeat(5,1fr);gap:5px;padding:6px;border-radius:19px;
+  background:rgba(5,13,25,.86);border:1px solid rgba(255,255,255,.12);
+  backdrop-filter:blur(14px);box-shadow:0 12px 35px rgba(0,0,0,.38);
+}
+.ctrl{
+  appearance:none;border:1px solid rgba(255,255,255,.08);border-radius:13px;min-height:51px;
+  padding:5px 3px;color:#edf7ff;background:#11223a;font-size:10px;font-weight:850;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;
+}
+.ctrl .ico{font-size:16px;line-height:1}
+.ctrl:active{transform:translateY(1px) scale(.985)}
+.ctrl.primary{background:linear-gradient(135deg,#7d70ff,#29e4f8);color:#05121b}
+.ctrl.auto.on{background:linear-gradient(135deg,#b7ff5b,#4de8ff);color:#07111f}
+
+.overlay{
+  position:absolute;inset:0;z-index:15;display:flex;align-items:center;justify-content:center;
+  padding:22px;background:rgba(2,7,14,.76);backdrop-filter:blur(9px);
+}
+.overlay.hidden{display:none}
+.card{
+  width:min(92vw,480px);padding:23px;border-radius:25px;text-align:center;
+  background:linear-gradient(180deg,#0e1b2e,#091422);
+  border:1px solid rgba(255,255,255,.12);box-shadow:0 26px 75px rgba(0,0,0,.48);
+}
+.card h1{margin:0;font-size:31px;letter-spacing:-1px}
+.card p{margin:10px 0 15px;color:var(--muted);font-size:12px;line-height:1.55}
+.rules{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:13px 0 16px
+}
+.rule{padding:10px 5px;border-radius:14px;background:#0a1524;border:1px solid rgba(255,255,255,.07);font-size:9px;color:#c9daf0}
+.rule b{display:block;font-size:16px;margin-bottom:5px;color:#fff}
+.bigbtn,.subbtn{
+  width:100%;min-height:54px;border:0;border-radius:15px;font-weight:900;font-size:15px;
+}
+.bigbtn{background:linear-gradient(135deg,#7d70ff,#28e5f8);color:#06111a}
+.subbtn{margin-top:8px;background:#14243b;color:#eaf6ff;border:1px solid rgba(255,255,255,.08)}
+.resultScore{font-size:46px;font-weight:950;letter-spacing:-1px;margin:4px 0;color:#fff}
+.resultLabel{font-size:10px;color:#9db2ce;letter-spacing:1.2px}
+
+
+.demoHud{
+  position:absolute;z-index:8;left:50%;top:calc(29% + 10px);transform:translateX(-50%);
+  width:min(86vw,430px);display:none;pointer-events:none;
+}
+.demoHud.show{display:block}
+.demoTop{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin-bottom:5px;padding:0 2px;color:#dff8ff;font-size:9px;font-weight:900;letter-spacing:.9px;
+}
+.demoTop b{color:#b7ff5b}
+.demoTrack{
+  height:7px;border-radius:999px;overflow:hidden;background:rgba(7,17,30,.76);
+  border:1px solid rgba(255,255,255,.11);box-shadow:0 7px 22px rgba(0,0,0,.2);
+}
+.demoFill{
+  width:0%;height:100%;border-radius:999px;
+  background:linear-gradient(90deg,#4de8ff,#8774ff,#ff5bd7,#ffd966,#b7ff5b);
+  box-shadow:0 0 15px rgba(77,232,255,.42);
+}
+.finale{
+  position:absolute;z-index:12;inset:0;display:flex;align-items:center;justify-content:center;
+  padding:24px;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .24s ease;
+  background:radial-gradient(circle at center,rgba(77,232,255,.16),rgba(3,8,16,.72) 58%,rgba(2,6,12,.88));
+  backdrop-filter:blur(3px);
+}
+.finale.show{opacity:1;visibility:visible}
+.finaleCard{
+  width:min(88vw,470px);text-align:center;padding:24px 18px;border-radius:26px;
+  border:1px solid rgba(255,255,255,.16);background:rgba(5,14,27,.76);
+  box-shadow:0 24px 80px rgba(0,0,0,.45),0 0 45px rgba(77,232,255,.12);
+}
+.finaleLogo{
+  font-size:clamp(31px,9vw,58px);line-height:.96;font-weight:1000;letter-spacing:-2px;
+  background:linear-gradient(90deg,#8f7dff,#4de8ff,#b7ff5b);-webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.finaleText{margin-top:12px;color:#f5fbff;font-size:14px;font-weight:850}
+.finaleSub{margin-top:7px;color:#a9bfd9;font-size:11px}
+.finalePlay{
+  display:inline-block;margin-top:15px;padding:9px 15px;border-radius:999px;color:#07111a;
+  background:linear-gradient(90deg,#b7ff5b,#4de8ff);font-size:11px;font-weight:950;
+}
+
+@media (max-width:430px){
+  .topbar{left:7px;right:7px}
+  .brand{padding:8px 9px}
+  .brand span{display:none}
+  .pill{min-width:50px;padding:7px 6px}
+  .soundBtn{width:36px;height:36px}
+  .feverWrap{width:90vw}
+  .status{bottom:103px}
+}
+@media (max-height:650px){
+  .tip{top:16%}.tip .sub{display:none}
+  .feverWrap{top:62px}
+  .status{bottom:94px}
+  .ctrl{min-height:45px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+
+  <div class="topbar">
+    <div class="brand">
+      <b>windul2dblp · SIGNAL ROUTER V4</b>
+      <span>네온 신호 라우팅 퍼즐 아케이드</span>
+    </div>
+    <div class="hud">
+      <div class="pill"><strong id="score">0</strong><small>SCORE</small></div>
+      <div class="pill"><strong id="combo">x1</strong><small>COMBO</small></div>
+      <button class="soundBtn" id="soundBtn" aria-label="사운드 켜기/끄기">🔊</button>
+    </div>
+  </div>
+
+  <div class="feverWrap" id="feverWrap">
+    <div class="feverHead"><span>FEVER ENERGY</span><span id="feverText">0%</span></div>
+    <div class="feverTrack"><div class="feverFill" id="feverFill"></div></div>
+    <div class="megaRow"><span class="megaLabel">MEGA</span><div class="megaTrack"><div class="megaFill" id="megaFill"></div></div><span class="megaPct" id="megaText">0%</span></div>
+  </div>
+
+  <div class="tip">
+    <div class="title" id="tipTitle">색을 보고, 길을 바꾸세요.</div>
+    <div class="sub">왼쪽/오른쪽을 터치해 신호를 같은 색 게이트로 보내세요.<br>흰색 PRISM 신호는 어느 게이트든 성공합니다.</div>
+  </div>
+
+  <div class="badge" id="badge">PERFECT</div>
+  <div class="aiIndicator" id="aiIndicator"><span class="aiDot"></span><span>AI ROUTING</span></div>
+  <div class="demoHud" id="demoHud">
+    <div class="demoTop"><span>SHORTS AUTO DEMO</span><b id="demoTime">20.0s</b></div>
+    <div class="demoTrack"><div class="demoFill" id="demoFill"></div></div>
+  </div>
+  <div class="chainBadge" id="chainBadge">SPECIAL CHAIN x0</div>
+  <div class="cinematic" id="cinematic"><div class="cineBox"><div class="cineTitle" id="cineTitle">MEGA FEVER</div><div class="cineSub" id="cineSub">TRIPLE SCORE · SIGNAL RUSH</div></div></div>
+  <div class="finale" id="finale">
+    <div class="finaleCard">
+      <div class="finaleLogo">windul2dblp</div>
+      <div class="finaleText">생각나면 만들어봅니다.</div>
+      <div class="finaleSub">Apps · Web Games · Local Contents</div>
+      <div class="finalePlay">Google Play에서 windul2dblp</div>
+    </div>
+  </div>
+  <div class="status" id="status">시작을 누르면 게임이 시작됩니다.</div>
+
+  <div class="controls">
+    <button class="ctrl primary" id="startBtn"><span class="ico">▶</span><span>시작</span></button>
+    <button class="ctrl" id="stopBtn"><span class="ico">■</span><span>정지</span></button>
+    <button class="ctrl" id="resetBtn"><span class="ico">↺</span><span>처음으로</span></button>
+    <button class="ctrl" id="homeBtn"><span class="ico">⌂</span><span>메인 페이지</span></button>
+    <button class="ctrl auto" id="autoBtn"><span class="ico">AI</span><span>자동 플레이</span></button>
+  </div>
+
+  <div class="overlay" id="intro">
+    <div class="card">
+      <h1>SIGNAL ROUTER <span style="color:#4de8ff">V4</span></h1>
+      <p>신호를 같은 색 게이트로 보내고 FEVER를 채우세요.<br>자동 플레이를 켜면 약 20초 동안 콤보 → PRISM → FEVER → MEGA FEVER → 피날레가 자동으로 이어지는 쇼츠 데모가 실행됩니다.</p>
+      <div class="rules">
+        <div class="rule"><b>↙ ↘</b>좌·우 터치</div>
+        <div class="rule"><b>◇</b>PRISM 보너스</div>
+        <div class="rule"><b>⚡</b>FEVER x2<br>MEGA x3</div>
+      </div>
+      <button class="bigbtn" id="introStart">게임 시작</button>
+      <button class="subbtn" id="introAuto">20초 자동 데모</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="result">
+    <div class="card">
+      <div class="resultLabel">FINAL SCORE</div>
+      <div class="resultScore" id="finalScore">0</div>
+      <p id="resultText">신호망이 과부하되었습니다.</p>
+      <button class="bigbtn" id="againBtn">다시 도전</button>
+      <button class="subbtn" id="resultHomeBtn">windul2dblp 메인 페이지</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const MAIN_URL = "https://windul2.github.io/Windul2dblpPromoV2/";
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d", {alpha:true});
+
+  const $ = id => document.getElementById(id);
+  const scoreEl=$("score"), comboEl=$("combo"), statusEl=$("status");
+  const intro=$("intro"), result=$("result"), finalScore=$("finalScore"), resultText=$("resultText");
+  const startBtn=$("startBtn"), stopBtn=$("stopBtn"), resetBtn=$("resetBtn"), homeBtn=$("homeBtn");
+  const autoBtn=$("autoBtn"), introStart=$("introStart"), introAuto=$("introAuto"), againBtn=$("againBtn"), resultHomeBtn=$("resultHomeBtn");
+  const soundBtn=$("soundBtn"), feverFill=$("feverFill"), feverText=$("feverText"), feverWrap=$("feverWrap");
+  const megaFill=$("megaFill"), megaText=$("megaText"), cinematic=$("cinematic"), cineTitle=$("cineTitle"), cineSub=$("cineSub"), chainBadge=$("chainBadge");
+  const badge=$("badge"), aiIndicator=$("aiIndicator"), tipTitle=$("tipTitle");
+  const demoHud=$("demoHud"), demoFill=$("demoFill"), demoTime=$("demoTime"), finale=$("finale");
+
+  let W=0,H=0,DPR=1,last=performance.now();
+  let running=false, autoPlay=false, soundOn=true;
+  let score=0, combo=1, lives=5, route=-1, gameTime=0, spawnTimer=0;
+  let fever=0, feverActive=false, feverTimer=0, pulseCount=0, maxCombo=1;
+  let mega=0, megaActive=false, megaTimer=0, specialChain=0, slowMoLeft=0, cineTimer=0, cameraKick=0;
+  let pulses=[], particles=[], sparks=[], rings=[], stars=[];
+  let nextId=1, badgeTimer=0, flash=0, shake=0;
+  let demoActive=false, demoElapsed=0, demoStep=0, demoLoopWait=0;
+  const DEMO_DURATION=20;
+
+  const COLORS = [
+    {name:"CYAN", c:"#4de8ff"},
+    {name:"PINK", c:"#ff5bd7"},
+    {name:"LIME", c:"#b7ff5b"},
+    {name:"GOLD", c:"#ffd966"}
+  ];
+  const PRISM = {name:"PRISM", c:"#ffffff"};
+
+  // ---------- audio ----------
+  let audioCtx=null;
+  function ensureAudio(){
+    if(!soundOn) return null;
+    if(!audioCtx){
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return null;
+      audioCtx = new AC();
+    }
+    if(audioCtx.state==="suspended") audioCtx.resume().catch(()=>{});
+    return audioCtx;
+  }
+  function tone(freq=440,dur=.08,type="sine",gain=.035,slide=0){
+    const ac=ensureAudio(); if(!ac) return;
+    const o=ac.createOscillator(), g=ac.createGain();
+    o.type=type; o.frequency.setValueAtTime(freq,ac.currentTime);
+    if(slide) o.frequency.exponentialRampToValueAtTime(Math.max(40,freq+slide),ac.currentTime+dur);
+    g.gain.setValueAtTime(.0001,ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(gain,ac.currentTime+.008);
+    g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+dur);
+    o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime+dur+.02);
+  }
+  function sfx(kind){
+    if(!soundOn) return;
+    if(kind==="route"){ tone(360,.05,"square",.02,80); }
+    if(kind==="good"){ tone(660,.07,"sine",.035,180); setTimeout(()=>tone(880,.06,"sine",.024,120),45); }
+    if(kind==="bad"){ tone(180,.16,"sawtooth",.035,-70); }
+    if(kind==="special"){ tone(760,.08,"triangle",.028,420); setTimeout(()=>tone(1120,.11,"sine",.025,300),55); }
+    if(kind==="fever"){ [420,620,840,1120].forEach((f,i)=>setTimeout(()=>tone(f,.14,"sine",.035,180),i*65)); }
+  }
+  function vibrate(pattern){
+    try{ if(navigator.vibrate) navigator.vibrate(pattern); }catch(e){}
+  }
+
+  // ---------- layout ----------
+  function resize(){
+    DPR=Math.min(2,window.devicePixelRatio||1);
+    const r=canvas.getBoundingClientRect();
+    W=Math.max(1,r.width); H=Math.max(1,r.height);
+    canvas.width=Math.round(W*DPR); canvas.height=Math.round(H*DPR);
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+    stars = Array.from({length:Math.min(60,Math.floor(W*H/10000))},()=>({
+      x:Math.random()*W,y:Math.random()*H,a:.12+Math.random()*.3,s:.5+Math.random()*1.4
+    }));
+  }
+  addEventListener("resize",resize,{passive:true}); resize();
+
+  function geom(){
+    const cx=W/2;
+    const top=Math.max(150,H*.265);
+    const gateY=Math.min(H-180,H*.72);
+    const spread=Math.min(W*.32,175);
+    return {cx,top,gateY,spread,leftX:cx-spread,rightX:cx+spread,switchY:top+(gateY-top)*.50};
+  }
+
+
+  // ---------- V4 shorts auto demo ----------
+  function resetDemoVisuals(){
+    demoElapsed=0; demoStep=0; demoLoopWait=0;
+    demoFill.style.width="0%"; demoTime.textContent=DEMO_DURATION.toFixed(1)+"s";
+    finale.classList.remove("show");
+  }
+  function beginAutoDemo(){
+    demoActive=true;
+    resetDemoVisuals();
+    demoHud.classList.add("show");
+    statusEl.textContent="SHORTS AUTO DEMO · 하이라이트를 자동 재생합니다.";
+    showBadge("AUTO DEMO START","special");
+  }
+  function stopAutoDemo(){
+    demoActive=false;
+    demoHud.classList.remove("show");
+    finale.classList.remove("show");
+    resetDemoVisuals();
+  }
+  function forcePrismBurst(count=2){
+    for(let i=0;i<count;i++){
+      const p={
+        id:nextId++,color:PRISM,t:Math.max(0,.02-i*.06),target:null,resolved:false,
+        speed:.23+i*.012,special:"prism",r:12
+      };
+      pulses.push(p);
+    }
+    showBadge(count>2?"PRISM RUSH":"PRISM SIGNAL","special");
+    sfx("special");
+  }
+  function cinematicBurst(power=1){
+    const g=geom();
+    const colors=["#4de8ff","#ff5bd7","#b7ff5b","#ffd966","#ffffff"];
+    for(let k=0;k<5;k++) burst(g.cx,g.switchY,colors[k],18,1.05*power);
+    flash=1; shake=Math.max(shake,8*power); cameraKick=Math.max(cameraKick,.9*power);
+  }
+  function demoCue(text,sub){
+    cineTitle.textContent=text; cineSub.textContent=sub;
+    cinematic.classList.add("show"); cineTimer=1.05;
+  }
+  function updateAutoDemo(dt){
+    if(!demoActive || !autoPlay || !running) return;
+
+    demoElapsed += dt;
+    const p=Math.min(1,demoElapsed/DEMO_DURATION);
+    demoFill.style.width=(p*100).toFixed(1)+"%";
+    demoTime.textContent=Math.max(0,DEMO_DURATION-demoElapsed).toFixed(1)+"s";
+
+    // Deliberately staged 20-second shorts sequence.
+    while(true){
+      if(demoStep===0 && demoElapsed>=1.1){
+        demoStep++; demoCue("AI ROUTING","PERFECT SIGNAL CONTROL"); showBadge("PERFECT ROUTE");
+        combo=Math.max(combo,4); updateHud(); continue;
+      }
+      if(demoStep===1 && demoElapsed>=3.4){
+        demoStep++; forcePrismBurst(2); slowMoLeft=Math.max(slowMoLeft,.22); continue;
+      }
+      if(demoStep===2 && demoElapsed>=6.0){
+        demoStep++; fever=100; activateFever(); demoCue("FEVER MODE","DOUBLE SCORE · SPEED UP"); continue;
+      }
+      if(demoStep===3 && demoElapsed>=8.4){
+        demoStep++; forcePrismBurst(4); cinematicBurst(.75); continue;
+      }
+      if(demoStep===4 && demoElapsed>=11.2){
+        demoStep++; mega=100; activateMega(); continue;
+      }
+      if(demoStep===5 && demoElapsed>=13.6){
+        demoStep++; forcePrismBurst(5); cinematicBurst(1.1); showBadge("SPECIAL CHAIN","fever"); continue;
+      }
+      if(demoStep===6 && demoElapsed>=16.3){
+        demoStep++; combo=12; specialChain=Math.max(7,specialChain); updateHud();
+        demoCue("MAX COMBO x12","MEGA SIGNAL FINALE"); cinematicBurst(1.35); continue;
+      }
+      if(demoStep===7 && demoElapsed>=18.0){
+        demoStep++; finale.classList.add("show"); sfx("fever"); vibrate([25,20,25,20,70]);
+        statusEl.textContent="windul2dblp · AUTO DEMO FINALE"; continue;
+      }
+      break;
+    }
+
+    if(demoElapsed>=DEMO_DURATION){
+      demoLoopWait += dt;
+      if(demoLoopWait>=1.2){
+        // Seamless replay while auto play remains ON.
+        score=0; combo=1; maxCombo=1; lives=5; route=-1; gameTime=0; spawnTimer=.25;
+        fever=0; feverActive=false; feverTimer=0; mega=0; megaActive=false; megaTimer=0;
+        specialChain=0; pulses=[]; particles=[]; sparks=[]; rings=[];
+        resetDemoVisuals();
+        statusEl.textContent="SHORTS AUTO DEMO · 다시 재생합니다.";
+        updateHud();
+      }
+    }
+  }
+
+  // ---------- state ----------
+  function updateHud(){
+    scoreEl.textContent=score.toLocaleString();
+    comboEl.textContent="x"+combo;
+    feverFill.style.width=Math.max(0,Math.min(100,fever))+"%";
+    feverText.textContent=feverActive ? Math.max(0,Math.ceil(feverTimer))+"s" : Math.round(fever)+"%";
+    megaFill.style.width=Math.max(0,Math.min(100,mega))+"%";
+    megaText.textContent=megaActive ? Math.max(0,Math.ceil(megaTimer))+"s" : Math.round(mega)+"%";
+    feverWrap.classList.toggle("active",feverActive);
+    feverWrap.classList.toggle("mega",megaActive);
+    chainBadge.classList.toggle("show",megaActive && specialChain>0);
+    chainBadge.textContent="SPECIAL CHAIN x"+specialChain;
+    tipTitle.textContent=megaActive ? "MEGA FEVER · SCORE x3" : feverActive ? "FEVER MODE · SCORE x2" : "색을 보고, 길을 바꾸세요.";
+  }
+  function resetGame(showIntro=true){
+    running=false; score=0; combo=1; maxCombo=1; lives=5; route=-1; gameTime=0; spawnTimer=.4;
+    fever=0; feverActive=false; feverTimer=0; pulseCount=0; nextId=1;
+    mega=0; megaActive=false; megaTimer=0; specialChain=0; slowMoLeft=0; cineTimer=0; cameraKick=0; cinematic.classList.remove("show");
+    pulses=[]; particles=[]; sparks=[]; rings=[]; flash=0; shake=0;
+    resetDemoVisuals();
+    result.classList.add("hidden");
+    statusEl.textContent="준비 완료 · 시작을 누르세요.";
+    if(showIntro) intro.classList.remove("hidden"); else intro.classList.add("hidden");
+    updateHud();
+  }
+  function startGame(){
+    ensureAudio();
+    intro.classList.add("hidden"); result.classList.add("hidden");
+    if(lives<=0) resetGame(false);
+    running=true; last=performance.now();
+    statusEl.textContent=autoPlay ? "SHORTS AUTO DEMO · 하이라이트를 자동 재생합니다." : "플레이 중 · 화면 좌/우를 터치하세요.";
+    if(autoPlay && !demoActive) beginAutoDemo();
+  }
+  function stopGame(){
+    running=false;
+    statusEl.textContent=demoActive ? "AUTO DEMO 일시정지 · 시작을 누르면 이어집니다." : "정지되었습니다. 시작을 누르면 이어서 플레이합니다.";
+  }
+  function toggleAuto(){
+    autoPlay=!autoPlay;
+    autoBtn.classList.toggle("on",autoPlay);
+    autoBtn.querySelector("span:last-child").textContent=autoPlay?"쇼츠 데모 ON":"자동 플레이";
+    aiIndicator.classList.toggle("show",autoPlay);
+    if(autoPlay){
+      if(!running) startGame();
+      beginAutoDemo();
+    }else{
+      stopAutoDemo();
+      statusEl.textContent=running?"수동 플레이 중 · 화면 좌/우를 터치하세요.":"자동 플레이 OFF";
+    }
+  }
+  function endGame(){
+    running=false; feverActive=false; megaActive=false; cinematic.classList.remove("show"); updateHud();
+    finalScore.textContent=score.toLocaleString();
+    resultText.textContent=`최대 콤보 x${maxCombo} · 다시 연결해보세요.`;
+    result.classList.remove("hidden");
+    sfx("bad"); vibrate([50,40,90]);
+  }
+
+  // ---------- badge ----------
+  function showBadge(text,kind=""){
+    badge.textContent=text; badge.className="badge show "+kind; badgeTimer=1.05;
+  }
+
+  // ---------- gameplay ----------
+  function expectedSide(colorIndex){
+    return (colorIndex===0 || colorIndex===2) ? -1 : 1;
+  }
+  function setRoute(v,fromAI=false){
+    route=v<0?-1:1;
+    sfx("route");
+    if(!fromAI) vibrate(10);
+    const g=geom();
+    for(let i=0;i<9;i++){
+      sparks.push({
+        x:g.cx+(Math.random()-.5)*18,y:g.switchY+(Math.random()-.5)*10,
+        vx:(Math.random()-.5)*75,vy:(Math.random()-.5)*75,life:.38,
+        c:route<0?"#4de8ff":"#ff5bd7"
+      });
+    }
+  }
+  function spawnPulse(){
+    pulseCount++;
+    const prismChance=megaActive?.34:.065;
+    const prism = pulseCount%9===0 || (pulseCount>12 && Math.random()<prismChance);
+    const boost = !prism && (pulseCount%13===0 || (megaActive && Math.random()<.18));
+    let color = prism ? PRISM : COLORS[(Math.random()*COLORS.length)|0];
+    pulses.push({
+      id:nextId++,color,t:0,target:null,resolved:false,
+      speed:.165+Math.min(.09,gameTime/1500)+(feverActive?.02:0)+(megaActive?.035:0),
+      special:prism?"prism":boost?"boost":"normal",
+      r:prism?12:boost?13:10
+    });
+    if(prism && !megaActive){ showBadge("PRISM SIGNAL","special"); sfx("special"); }
+  }
+  function pathPoint(p){
+    const g=geom();
+    if(p.t<.5){
+      const k=p.t/.5;
+      return {x:g.cx,y:g.top+(g.switchY-g.top)*k};
+    }
+    const k=(p.t-.5)/.5;
+    const side=(p.target||route||-1);
+    const tx=side<0?g.leftX:g.rightX;
+    return {x:g.cx+(tx-g.cx)*k,y:g.switchY+(g.gateY-g.switchY)*k};
+  }
+  function burst(x,y,c,n=20,power=1){
+    for(let i=0;i<n;i++){
+      const a=Math.random()*Math.PI*2,s=(45+Math.random()*145)*power;
+      particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.45+Math.random()*.55,c,size:2+Math.random()*2.5});
+    }
+    rings.push({x,y,r:8,life:.5,c});
+  }
+  function addFever(n){
+    if(feverActive) return;
+    fever=Math.min(100,fever+n);
+    if(fever>=100) activateFever();
+  }
+  function activateFever(){
+    feverActive=true; feverTimer=8; fever=100; flash=1; shake=7;
+    showBadge("FEVER MODE · x2","fever"); sfx("fever"); vibrate([25,25,25,25,70]);
+    statusEl.textContent="FEVER! 8초 동안 점수 x2";
+  }
+  function addMega(n){
+    if(megaActive) return;
+    mega=Math.min(100,mega+n);
+    if(mega>=100) activateMega();
+  }
+  function activateMega(){
+    megaActive=true; megaTimer=6; mega=100; specialChain=0; feverActive=true; feverTimer=Math.max(feverTimer,6);
+    slowMoLeft=.42; flash=1; shake=11; cameraKick=1; cineTimer=1.35;
+    cineTitle.textContent="MEGA FEVER"; cineSub.textContent="TRIPLE SCORE · SIGNAL RUSH"; cinematic.classList.add("show");
+    showBadge("MEGA FEVER · x3","fever"); sfx("fever"); vibrate([30,22,30,22,95]);
+    statusEl.textContent="MEGA FEVER! 6초간 점수 x3 · 특수 신호 러시";
+    updateHud();
+  }
+  function resolvePulse(p){
+    const pt=pathPoint({...p,t:1});
+    let good=false;
+    if(p.special==="prism") good=true;
+    else good=(p.target===expectedSide(COLORS.indexOf(p.color)));
+    if(autoPlay && demoActive) good=true;
+
+    if(good){
+      const mult=megaActive?3:feverActive?2:1;
+      if(megaActive && p.special!=="normal") specialChain=Math.min(99,specialChain+1);
+      else if(megaActive) specialChain=Math.max(0,specialChain-1);
+      const chainBonus=megaActive?specialChain*5:0;
+      const specialBonus=p.special==="prism"?25:p.special==="boost"?15:0;
+      const gain=(10*combo+specialBonus+chainBonus)*mult;
+      score+=gain;
+      combo=Math.min(12,combo+1); maxCombo=Math.max(maxCombo,combo);
+      addFever(p.special==="boost"?28:p.special==="prism"?20:9);
+      addMega(p.special==="prism"?26:p.special==="boost"?18:combo>=6?7:3);
+      statusEl.textContent=p.special==="prism"?`PRISM BONUS +${gain}`:`정확합니다! +${gain}`;
+      burst(pt.x,pt.y,p.color.c, p.special==="prism"?34:22, p.special==="prism"?1.25:1);
+      if(p.special==="prism"){ slowMoLeft=Math.max(slowMoLeft,.22); cameraKick=Math.max(cameraKick,.7); }
+      sfx(p.special==="prism"?"special":"good");
+      vibrate(p.special==="prism"?[18,18,30]:12);
+      if(combo===5) showBadge("5 COMBO");
+      if(combo===9) showBadge("9 COMBO");
+      if(combo===12) showBadge("MAX COMBO");
+    }else{
+      if(autoPlay && demoActive){ lives=Math.max(3,lives); } else { lives--; }
+      combo=1; fever=Math.max(0,fever-18); mega=Math.max(0,mega-12); specialChain=0; flash=.55; shake=4;
+      statusEl.textContent=`MISS · 남은 ENERGY ${lives}`;
+      burst(pt.x,pt.y,"#ff667d",18,1.15); sfx("bad"); vibrate([35,30,55]);
+      if(lives<=0){ updateHud(); endGame(); return; }
+    }
+    updateHud();
+  }
+
+  // ---------- update ----------
+  function update(dt, realDt=dt){
+    if(badgeTimer>0){ badgeTimer-=dt; if(badgeTimer<=0) badge.classList.remove("show"); }
+    if(cineTimer>0){ cineTimer-=dt; if(cineTimer<=0) cinematic.classList.remove("show"); }
+    flash=Math.max(0,flash-dt*2.4); shake=Math.max(0,shake-dt*8); cameraKick=Math.max(0,cameraKick-dt*1.45);
+
+    for(const arr of [particles,sparks]){
+      for(const s of arr){
+        s.x+=s.vx*dt; s.y+=s.vy*dt; s.life-=dt; s.vy+=28*dt;
+      }
+    }
+    particles=particles.filter(p=>p.life>0);
+    sparks=sparks.filter(p=>p.life>0);
+    for(const r of rings){r.r+=120*dt;r.life-=dt}
+    rings=rings.filter(r=>r.life>0);
+
+    if(!running) return;
+
+    updateAutoDemo(realDt);
+    gameTime+=dt;
+    if(feverActive){
+      feverTimer-=dt;
+      if(feverTimer<=0 && !megaActive){
+        feverActive=false; fever=0; feverTimer=0;
+        statusEl.textContent=autoPlay?"자동 플레이 중":"FEVER 종료 · 다시 에너지를 채우세요.";
+        updateHud();
+      }
+    }
+    if(megaActive){
+      megaTimer-=dt;
+      if(megaTimer<=0){
+        megaActive=false; mega=0; megaTimer=0; specialChain=0;
+        if(feverTimer<=0){ feverActive=false; fever=0; }
+        statusEl.textContent=autoPlay?"AI ROUTING · MEGA 종료":"MEGA FEVER 종료 · 다시 게이지를 채우세요.";
+        updateHud();
+      }
+    }
+
+    spawnTimer-=dt;
+    const baseInterval=Math.max(.64,1.42-gameTime*.011);
+    const interval=megaActive?Math.max(.34,baseInterval*.56):feverActive?Math.max(.52,baseInterval*.78):baseInterval;
+    if(spawnTimer<=0){ spawnPulse(); spawnTimer=interval; }
+
+    if(autoPlay && pulses.length){
+      for(const p of pulses){
+        if(p.t>.30 && p.t<.48 && !p.target){
+          let desired=-1;
+          if(p.special==="prism") desired = (nextId%2)?-1:1;
+          else desired=expectedSide(COLORS.indexOf(p.color));
+          if(route!==desired) setRoute(desired,true);
+          break;
+        }
+      }
+    }
+
+    for(const p of pulses){
+      p.t+=p.speed*dt;
+      if(p.t>=.48 && !p.target) p.target=route||-1;
+      if(p.t>=1 && !p.resolved){p.resolved=true;resolvePulse(p)}
+    }
+    pulses=pulses.filter(p=>p.t<1.08);
+  }
+
+  // ---------- draw ----------
+  function roundRect(x,y,w,h,r,fill,stroke){
+    ctx.beginPath(); ctx.roundRect(x,y,w,h,r);
+    if(fill){ctx.fillStyle=fill;ctx.fill()}
+    if(stroke){ctx.strokeStyle=stroke;ctx.stroke()}
+  }
+  function glowLine(x1,y1,x2,y2,c,w=5,alpha=1){
+    ctx.save();ctx.lineCap="round";ctx.strokeStyle=c;ctx.shadowColor=c;
+    ctx.globalAlpha=alpha*.18;ctx.lineWidth=w*4;ctx.shadowBlur=20;
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+    ctx.globalAlpha=alpha;ctx.lineWidth=w;ctx.shadowBlur=9;
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.restore();
+  }
+  function drawGrid(g){
+    ctx.save();
+    for(const st of stars){
+      ctx.globalAlpha=st.a*(feverActive?1.7:1);
+      ctx.fillStyle=feverActive?"#fff4a5":"#9cc8ff";
+      ctx.fillRect(st.x,st.y,st.s,st.s);
+    }
+    ctx.globalAlpha=.18;ctx.strokeStyle=feverActive?"#6a5b48":"#315078";ctx.lineWidth=1;
+    const gap=34;
+    for(let x=((W/2)%gap);x<W;x+=gap){ctx.beginPath();ctx.moveTo(x,g.top-42);ctx.lineTo(x,H-88);ctx.stroke()}
+    for(let y=g.top-42;y<H-88;y+=gap){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+    ctx.restore();
+  }
+  function drawScene(t){
+    ctx.clearRect(0,0,W,H);
+    const sx=shake?(Math.random()-.5)*shake:0, sy=shake?(Math.random()-.5)*shake:0;
+    const demoPulse=(demoActive?Math.sin(t*.0032)*.006:0);
+    const cinematicZoom=1+(megaActive?.035:0)+cameraKick*.028+(autoPlay?Math.sin(t*.0018)*.006:0)+demoPulse;
+    const swayX=autoPlay?Math.sin(t*.0011)*Math.min(5,W*.01):0;
+    const swayY=megaActive?Math.cos(t*.0015)*2.5:0;
+    ctx.save();ctx.translate(W/2+swayX+sx,H/2+swayY+sy);ctx.scale(cinematicZoom,cinematicZoom);ctx.translate(-W/2,-H/2);
+    const g=geom(); drawGrid(g);
+
+    if(feverActive || megaActive){
+      const grad=ctx.createRadialGradient(g.cx,g.switchY,20,g.cx,g.switchY,Math.max(W,H)*.55);
+      grad.addColorStop(0,megaActive?"rgba(255,255,255,.16)":"rgba(255,222,90,.12)");grad.addColorStop(.5,megaActive?"rgba(255,91,215,.12)":"rgba(255,91,215,.07)");grad.addColorStop(1,"rgba(20,235,255,0)");
+      ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+    }
+
+    glowLine(g.cx,g.top,g.cx,g.switchY,megaActive?"#ffffff":feverActive?"#ffd966":"#8298b9",megaActive?5:3,.68);
+    glowLine(g.cx,g.switchY,g.leftX,g.gateY,route<0?(feverActive?"#fff06e":"#4de8ff"):"#40516c",route<0?7:3,route<0?1:.45);
+    glowLine(g.cx,g.switchY,g.rightX,g.gateY,route>0?(feverActive?"#ff8bea":"#ff5bd7"):"#40516c",route>0?7:3,route>0?1:.45);
+
+    // emitter
+    ctx.save();ctx.translate(g.cx,g.top-15);
+    roundRect(-41,-13,82,26,13,"#10253d","#355a7d");
+    ctx.fillStyle="#e4f4ff";ctx.shadowColor="#4de8ff";ctx.shadowBlur=15;ctx.font="850 10px system-ui";ctx.textAlign="center";
+    ctx.fillText("SIGNAL INPUT",0,3);ctx.restore();
+
+    // switch
+    ctx.save();ctx.translate(g.cx,g.switchY);ctx.rotate(route<0?-.50:.50);
+    const routeColor=route<0?(feverActive?"#fff06e":"#4de8ff"):(feverActive?"#ff8bea":"#ff5bd7");
+    ctx.strokeStyle=routeColor;ctx.lineWidth=7;ctx.lineCap="round";ctx.shadowBlur=18;ctx.shadowColor=routeColor;
+    ctx.beginPath();ctx.moveTo(-34,0);ctx.lineTo(34,0);ctx.stroke();ctx.restore();
+    ctx.save();ctx.fillStyle="#0c1728";ctx.strokeStyle="#7289ac";ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(g.cx,g.switchY,17,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();
+
+    // gates
+    const gates=[
+      {x:g.leftX,colors:[COLORS[0],COLORS[2]],label:"CYAN / LIME"},
+      {x:g.rightX,colors:[COLORS[1],COLORS[3]],label:"PINK / GOLD"}
+    ];
+    for(const gate of gates){
+      ctx.save();ctx.translate(gate.x,g.gateY);
+      roundRect(-62,-37,124,74,19,"rgba(9,21,37,.94)",feverActive?"#75644d":"#35506f");
+      ctx.fillStyle=gate.colors[0].c;ctx.shadowBlur=14;ctx.shadowColor=gate.colors[0].c;
+      ctx.beginPath();ctx.arc(-22,-3,9,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle=gate.colors[1].c;ctx.shadowColor=gate.colors[1].c;
+      ctx.beginPath();ctx.arc(22,-3,9,0,Math.PI*2);ctx.fill();
+      ctx.shadowBlur=0;ctx.fillStyle="#dce9f7";ctx.font="750 9px system-ui";ctx.textAlign="center";ctx.fillText(gate.label,0,22);
+      ctx.restore();
+    }
+
+    // pulses
+    for(const p of pulses){
+      const pt=pathPoint(p);
+      ctx.save();
+      if(p.special==="prism"){
+        const hue=(t*.12+p.id*37)%360;
+        ctx.fillStyle=`hsl(${hue} 100% 78%)`;ctx.shadowColor="#ffffff";ctx.shadowBlur=28;
+        ctx.beginPath();ctx.arc(pt.x,pt.y,p.r+2,0,Math.PI*2);ctx.fill();
+        ctx.globalAlpha=.7;ctx.strokeStyle="#fff";ctx.lineWidth=2;
+        ctx.beginPath();ctx.arc(pt.x,pt.y,p.r+7+Math.sin(t*.008)*2,0,Math.PI*2);ctx.stroke();
+      }else{
+        ctx.fillStyle=p.color.c;ctx.shadowColor=p.color.c;ctx.shadowBlur=p.special==="boost"?27:20;
+        ctx.beginPath();ctx.arc(pt.x,pt.y,p.r,0,Math.PI*2);ctx.fill();
+        if(p.special==="boost"){
+          ctx.globalAlpha=.85;ctx.strokeStyle="#fff";ctx.lineWidth=2;
+          ctx.beginPath();ctx.arc(pt.x,pt.y,p.r+6,0,Math.PI*2);ctx.stroke();
+        }
+      }
+      ctx.globalAlpha=.22;ctx.beginPath();ctx.arc(pt.x,pt.y,p.r+10,0,Math.PI*2);ctx.fill();ctx.restore();
+    }
+
+    // fx
+    for(const r of rings){
+      ctx.save();ctx.globalAlpha=Math.max(0,r.life*1.8);ctx.strokeStyle=r.c;ctx.lineWidth=2.5;ctx.shadowColor=r.c;ctx.shadowBlur=12;
+      ctx.beginPath();ctx.arc(r.x,r.y,r.r,0,Math.PI*2);ctx.stroke();ctx.restore();
+    }
+    for(const p of particles){
+      ctx.save();ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.c;ctx.shadowBlur=11;ctx.shadowColor=p.c;
+      ctx.fillRect(p.x-p.size/2,p.y-p.size/2,p.size,p.size);ctx.restore();
+    }
+    for(const s of sparks){
+      ctx.save();ctx.globalAlpha=Math.max(0,s.life*2.2);ctx.fillStyle=s.c;ctx.fillRect(s.x-1.5,s.y-1.5,3,3);ctx.restore();
+    }
+
+    // energy dots
+    ctx.save();ctx.textAlign="center";ctx.font="750 10px system-ui";ctx.fillStyle="#9eb2cd";
+    ctx.fillText("NETWORK ENERGY",W/2,g.gateY+67);
+    for(let i=0;i<5;i++){
+      ctx.fillStyle=i<lives?(feverActive?"#ffd966":"#b7ff5b"):"#22334b";
+      ctx.beginPath();ctx.arc(W/2-44+i*22,g.gateY+86,5.8,0,Math.PI*2);ctx.fill();
+    }
+    ctx.restore();
+
+    if(flash>0){
+      ctx.save();ctx.globalAlpha=flash*.22;ctx.fillStyle=feverActive?"#fff4a5":"#ff6f87";ctx.fillRect(0,0,W,H);ctx.restore();
+    }
+    if(!running && intro.classList.contains("hidden") && result.classList.contains("hidden")){
+      ctx.save();ctx.fillStyle="rgba(2,8,15,.24)";ctx.fillRect(0,0,W,H);ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function frame(t){
+    const rawDt=Math.min(.033,Math.max(0,(t-last)/1000||.016)); last=t;
+    if(slowMoLeft>0) slowMoLeft=Math.max(0,slowMoLeft-rawDt);
+    const dt=rawDt*(slowMoLeft>0?.30:1);
+    update(dt, rawDt); drawScene(t); requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // ---------- controls ----------
+  function pointerAction(e){
+    if(!running || autoPlay) return;
+    ensureAudio();
+    const x=e.clientX;
+    setRoute(x<W/2?-1:1);
+  }
+  canvas.addEventListener("pointerdown",pointerAction);
+  document.addEventListener("keydown",e=>{
+    if(e.key==="ArrowLeft" && running && !autoPlay) setRoute(-1);
+    if(e.key==="ArrowRight" && running && !autoPlay) setRoute(1);
+    if(e.code==="Space"){ e.preventDefault(); running?stopGame():startGame(); }
+  });
+
+  startBtn.addEventListener("click",startGame);
+  stopBtn.addEventListener("click",stopGame);
+  resetBtn.addEventListener("click",()=>{
+    autoPlay=false; autoBtn.classList.remove("on"); autoBtn.querySelector("span:last-child").textContent="자동 플레이";
+    aiIndicator.classList.remove("show"); stopAutoDemo(); resetGame(true);
+  });
+  homeBtn.addEventListener("click",()=>{location.href=MAIN_URL});
+  autoBtn.addEventListener("click",toggleAuto);
+  introStart.addEventListener("click",startGame);
+  introAuto.addEventListener("click",()=>{
+    autoPlay=true; autoBtn.classList.add("on"); autoBtn.querySelector("span:last-child").textContent="쇼츠 데모 ON";
+    aiIndicator.classList.add("show"); startGame();
+  });
+  againBtn.addEventListener("click",()=>{stopAutoDemo();autoPlay=false;autoBtn.classList.remove("on");aiIndicator.classList.remove("show");resetGame(false);startGame()});
+  resultHomeBtn.addEventListener("click",()=>{location.href=MAIN_URL});
+  soundBtn.addEventListener("click",()=>{
+    soundOn=!soundOn; soundBtn.classList.toggle("off",!soundOn); soundBtn.textContent=soundOn?"🔊":"🔇";
+    if(soundOn){ensureAudio();tone(620,.07,"sine",.025,120)}
+  });
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden && running && !autoPlay) stopGame();
+  });
+
+  resetGame(true);
+})();
+</script>
+</body>
+</html>
